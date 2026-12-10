@@ -1,0 +1,3 @@
+interface:
+  display_name: "提交影响面工作流"
+  short_description: "End-to-end commit filtering and impact analysis with gates"

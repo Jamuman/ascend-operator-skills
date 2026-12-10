@@ -1,0 +1,3 @@
+interface:
+  display_name: "每日合入工程报告"
+  short_description: "Read-only cross-day commit report grouped by tag, person, and team"

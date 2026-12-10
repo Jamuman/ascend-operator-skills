@@ -1,0 +1,3 @@
+interface:
+  display_name: "算子性能测试执行"
+  short_description: "Run Ascend operator perf suites serially and compare against baselines"

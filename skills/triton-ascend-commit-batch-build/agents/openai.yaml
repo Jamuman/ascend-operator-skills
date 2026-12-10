@@ -1,0 +1,3 @@
+interface:
+  display_name: "逐 Commit 批量出包"
+  short_description: "Build one triton-ascend wheel per commit in a date window"

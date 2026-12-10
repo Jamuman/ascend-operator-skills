@@ -1,0 +1,3 @@
+interface:
+  display_name: "Replay 分支与出包"
+  short_description: "Cherry-pick new main-dev commits into a replay branch and build a wheel"

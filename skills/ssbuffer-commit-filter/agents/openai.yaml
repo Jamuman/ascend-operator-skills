@@ -1,0 +1,3 @@
+interface:
+  display_name: "提交标签筛选"
+  short_description: "Filter tagged commits in a window and emit a fixed-schema change file"

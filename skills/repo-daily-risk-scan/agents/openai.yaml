@@ -1,0 +1,3 @@
+interface:
+  display_name: "仓库每日风险扫描"
+  short_description: "Read-only cross-day commit risk scan with P0-P3 report and evidence"

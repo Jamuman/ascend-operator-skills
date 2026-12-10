@@ -1,0 +1,3 @@
+interface:
+  display_name: "提交影响面分析"
+  short_description: "Map commits to affected test cases and operators, with regression priority"
