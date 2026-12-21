@@ -1,0 +1,3 @@
+interface:
+  display_name: "跨 PR wheel npubin 变化定位"
+  short_description: "Compare endpoint npubin, binary-search PR wheels for change boundaries, and merge profiler performance into one table"

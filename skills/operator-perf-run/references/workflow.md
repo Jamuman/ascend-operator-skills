@@ -1,121 +1,154 @@
 # 算子性能测试执行细则
 
-本文件保留完整步骤、命令、判定规则、CSV 列定义与报告模板。所有命令均在目标容器内执行，示例中的路径/服务器均为占位符，按实际环境替换。
+本文件给出完整步骤与命令。所有命令均在目标容器内执行，示例路径/服务器为占位符，按实际环境替换。
 
-## 1. 连接环境与包来源决策（含可选编译安装）
-
-1. SSH 连接 `$server`，确认容器运行：`docker ps --format '{{.Names}}' | grep $container`。
-2. 容器内确认：工作区已挂载、`/dev/davinci*` 数量、已安装 `triton`/`triton_ascend` 版本。
-3. **询问被测包来源**（二选一）：
-   - **使用已安装包**：记录版本，不编译。
-   - **可选：先编译安装**（重大操作，需用户明确许可）：
-     1. 确认目标分支（如 `https://github.com/<org>/triton-ascend/tree/<branch>`）及与当前 CANN/torch_npu 的兼容性。
-     2. 在容器内克隆该分支到工作目录，按仓库编译脚本（如 `compile.sh` / `build.sh` / `setup.py bdist_wheel`）编译。
-     3. 将产物输出到 `$pkg_dir`（默认 `$HOME/pr`），并 `pip install` 安装。
-     4. 校验：`pip show triton-ascend`、`python -c "import triton"`，记录新版本号与 commit。
-4. 对 `$repos` 中每个仓，若已有完整结果，**询问该仓是重跑还是复用现有结果分析**。
-
-**Success criteria**：
-- SSH 可达，容器名匹配。
-- 记录 NPU 设备与 triton/triton_ascend 版本。
-- 已获得“包来源”答复；若选择编译，已记录新版本/commit 且安装校验通过。
-- 已获得每个仓“重跑/复用”的明确答复。
-
-## 2. 逐个仓克隆测试代码（串行）
-
-对 `$repos` 中每个 suite 目录（按顺序）执行：
-
-1. 从该目录 `run_fun_test.sh` 的 `clone_with_retry` 行解析 git 地址、分支、目标目录名。
-2. 在容器内：
+## 1. 确认环境与输入
 
 ```bash
-cd <suite_dir>
-# 若项目提供代理脚本则 source，否则跳过
-[ -f /data/set_proxy.bash ] && source /data/set_proxy.bash
-git config --global http.sslverify false
-rm -rf <target_dir>
-git clone <repo-url> -b <branch> --depth 2 <target_dir>
+ssh <server>
+docker ps --format '{{.Names}}' | grep <container>
+docker exec <container> bash -lc 'npu-smi info'
+docker exec <container> bash -lc 'pip show triton-ascend triton torch_npu 2>/dev/null; python -c "import triton, triton_ascend; print(triton.__version__)"'
+docker exec <container> bash -lc 'ls -l <wheel>; ls -ld <suite_dir>'
 ```
 
-> 注：`rm -rf <target_dir>` 仅清理该仓的克隆目标目录（脚本自身行为）；若该目录含用户改动，先确认。
+确认：
 
-**Success criteria**：
-- 每个仓 `git log --oneline -1` 有输出，记录 commit SHA 与分支。
-- `test_list.txt` 引用的文件存在。
+- 容器名匹配，`<suite_dir>` 存在且可写。
+- 记录 NPU 卡数量与当前占用（后续选空闲卡）。
+- 记录给定 wheel 的版本标识（文件名或 `pip show`）。
 
-## 3. 设置 WORKSPACE 并后台运行 run_fun_test.sh（逐仓串行）
+**Success criteria**：SSH/容器可达；wheel 与 suite 路径存在；记录设备与版本。
 
-对每个仓：
+## 2. 安装/校验 wheel，并保证 bishengir-compile 与 wheel 一致
 
-1. 检测空闲 NPU 卡（`npu-smi info` 或 `/dev/davinci*`），据此设置并发（脚本默认 NPU 4/2/3；自动检测则通过 `DEVICE_ID` 传入）。
-2. 后台启动：
+### 2.1 安装 wheel
+
+若已装 `triton-ascend` 与给定 wheel 不一致，先与用户确认为何不安装，确认后执行：
 
 ```bash
-cd <suite_dir>
-export WORKSPACE=$workspace
-nohup bash run_fun_test.sh > perf_run_<repo>_<date>.log 2>&1 &
+docker exec <container> bash -lc 'pip install --force-reinstall <wheel>'
+docker exec <container> bash -lc 'pip show triton-ascend; python -c "import triton; print(triton.__version__)"'
 ```
 
-3. 等该仓完成后再启动下一个仓。
+### 2.2 校验 bishengir-compile
 
-**Success criteria**：
-- 日志出现 `Detected N Ascend devices` 与多条 `[INFO] Activated ...`。
-- `run_fun_test.sh` 进程存在。
-
-## 4. 轮询至完成并校验产出（逐仓）
-
-用远端等待循环分段轮询（避免本地长 `sleep`）：
+`bishengir-compile` 必须与给定 wheel 内的一致，不能沿用环境中旧版本。
 
 ```bash
-docker exec $container bash -c 'for i in $(seq 1 27); do pgrep -f run_fun_test.sh >/dev/null || { echo DONE; break; }; sleep 20; done'
+# 把本 skill 的 scripts/ 拷入容器（只拷一次）
+docker cp <skill_dir>/scripts <container>:<workspace>/scripts
+# 已装到 PATH 的版本
+docker exec <container> bash -lc 'command -v bishengir-compile || true; bishengir-compile --version 2>&1 | head -3 || true'
+# 解压 wheel 内的版本
+docker exec <container> bash -lc 'cd <workspace> && bash scripts/ensure_bishengir.sh <wheel>'
 ```
 
-完成后检查该仓：
+`ensure_bishengir.sh` 会把 wheel 中的 `triton/backends/ascend/bishengir` 解压到
+`<workspace>/.bishengir/<wheel_tag>/`，并打印 `PREPEND_PATH=<...>/bin`。
 
-- `$workspace/test/logs/<repo>/summary.txt`（总数/成功/失败/耗时）。
-- `<suite_dir>/npu_performance_summary.csv`（含 `compare_result`）。
-- 各用例 `.log` 与 `_results.xml`。
+若两者版本/构建不一致（或环境无 `bishengir-compile`），在测试仓的 `script/setenv.bash`
+中前置该路径：
 
-**Success criteria**：
-- 进程结束，`perf_statistics_ext_v2.py` 已运行（日志末尾 `test_performance_comparison PASSED`）。
-- `npu_performance_summary.csv` 非空，`summary.txt` 有统计。
+```bash
+cp script/setenv.bash script/setenv.bash.bak.<run_id>
+# 在 setenv.bash 的 PATH 设置处追加（放在最前）
+export PATH=<workspace>/.bishengir/<wheel_tag>/triton/backends/ascend/bishengir/bin:$PATH
+```
 
-## 5. 生成归档 CSV 并做劣化/优化对比分析（逐仓）
+修改环境文件前先确认；修改后重新 `source script/setenv.bash` 并用 `command -v bishengir-compile`
+验证指向 wheel 解压目录。
 
-对每个仓：
+**Success criteria**：`pip show triton-ascend` 与 wheel 一致；`bishengir-compile` 来自 wheel
+解压目录（或已确认系统版本已是最新）。
 
-1. 以 `npu_performance_summary.csv` 为基础，新增列：
-   - 复现元信息：`run_date`、`triton_ascend_version`、`triton_version`、`torch_npu_version`、`cann_version`、`repo_branch`、`repo_commit`、`baseline_file`、`npu_devices`、`container`、`workspace`。
-   - 失败信息：`test_status`（通过/失败/超时）、`fail_reason`、`log_file`。
-2. 解析该仓日志目录下的 `*.xml` 判定失败：
-   - 真实失败：`<testcase>` 含 `<failure>/<error>`，原因多为 `test_common.py` 的 `pytest.fail("存在性能劣化")`。
-   - 超时：XML 仍是模板（含固定占位时间戳或 `autotest.optest_fast_pipeline`），说明 pytest 被 `timeout` 终止，按“文件级超时”记录。
-   - caseid 映射：`classname.replace('.', '/') + '.py::' + name`。
-   - 日志地址：`$workspace/test/logs/<repo>/<safe_name>.log`。
-3. 生成 `perf_archive_<repo>_<date>.csv` 与 `perf_failed_cases_<repo>_<date>.csv`（一行一个失败用例：caseid/状态/原因/劣化算子明细/日志/XML）。
-4. 按劣化判定规则统计 `compare_result`，生成 `perf_regression_<repo>_<date>.csv`（仅劣化/优化，按变化率排序），并按 caseid 汇总劣化算子明细。
+## 3. 发现执行脚本与用例清单（必须与用户确认）
 
-**劣化判定规则**：`|测试-基线| <= 3us` 或 `|比值| <= 2%` → **波动**；比值 `>2%` → **劣化**；比值 `<-2%` → **优化**；缺基线/缺测试 → 特殊情况。
+不假定固定文件名。以“测试仓名”为线索在 suite 内定位：
 
-**Success criteria**：
-- 归档行数与 `npu_performance_summary.csv` 一致，新增列齐全。
-- 失败专表行数 = 真实失败用例数 + 超时文件数，且每条都有 `log_file`。
-- 劣化/优化计数与归档表一致，明细可追溯到具体 kernel 与数值。
+```bash
+docker exec <container> bash -lc 'cd <suite_dir> && bash <workspace>/scripts/discover_suite.sh . <test_repo_name>'
+```
 
-## 6. 生成分析报告（逐仓 + 汇总）
+规则：
 
-1. 每个仓生成 `perf_analysis_<repo>_<date>.md`：运行信息、用例统计、性能对比统计、失败用例原因汇总（含日志地址）、劣化项、优化项、特殊情况、结论建议。写入该仓 suite 目录，并按用户要求复制到本地目录。
-2. 在 `$workspace` 生成 `perf_summary_<date>.md`：各仓的用例数/失败数/劣化数/优化数/波动数及主要劣化项，便于横向对比。
+1. **执行脚本**：在 `*.sh` / `*.bash` 中搜索 `git clone` 行，找到包含 `<test_repo_name>` 或其
+   git 地址的脚本，即为该测试仓对应的执行脚本。
+2. **用例清单**：优先取用户给定的 `$testcases`；否则从执行脚本中解析（`test_list.txt`、
+   `TEST_LIST=...`、`pytest ... <file>`、`-k` 等），或使用仓内 `*test*list*.txt`。
+3. 若存在多个候选脚本/清单，先向用户列出候选并确认，例如：
+   “使用脚本 `X.sh`，用例清单 `Y.txt`（共 N 条），是否正确？”
+4. 用例划分保持灵活：用户可给出仓内清单的子集、自定义 txt 或 `-k` 表达式，不要求与仓源一致。
+   若用户指定的清单无法直接映射到脚本入口，先确认执行方式再跑。
 
-**Success criteria**：
-- 每个仓的报告在测试目录与用户指定位置均存在。
-- 汇总报告覆盖所有仓，含失败原因与日志地址入口。
+**Success criteria**：已确认唯一执行脚本与用例清单；清单中的文件/用例可被脚本识别。
+
+## 4. 隔离 cache/profiling 并多卡并行执行
+
+### 4.1 每次运行隔离
+
+```bash
+RUN_ID=<date>_<pid>
+export TRITON_CACHE_DIR=<workspace>/.cache/$RUN_ID
+export TRITON_ALWAYS_COMPILE=1          # 避免复用旧编译产物
+rm -rf <workspace>/.cache/$RUN_ID <workspace>/prof/$RUN_ID
+mkdir -p <workspace>/.cache/$RUN_ID <workspace>/prof/$RUN_ID
+```
+
+要求：
+
+- 每个用例使用独立子目录：`TRITON_CACHE_DIR=<workspace>/.cache/$RUN_ID/<case>`，
+  profiling 输出 `<workspace>/prof/$RUN_ID/<case>`。
+- 运行前清理对应目录；不跨 run、不跨用例共享 profiling 输出。
+- 若 profiling 通过环境变量控制（如 `PROFILING_DIR`/`ASCEND_PROFILER_*`），显式指向本次目录。
+
+### 4.2 选择空闲卡并并行
+
+```bash
+docker exec <container> bash -lc 'npu-smi info'
+```
+
+- 排除已有进程（`npu-smi info` 的 Process 列表）或利用率/HBM 高的卡。
+- 并行度 = 空闲卡数（可留一张余量），每个用例绑定一张卡：
+  `ASCEND_RT_VISIBLE_DEVICES=<id>`（或沿用脚本内的 `DEVICE_ID`/`NPU_DEVICES` 变量）。
+- 若执行脚本自身支持并发（例如内置多卡 FIFO），按其变量设置并发卡列表；否则按用例逐个
+  后台启动，用 `wait` 或轮询收集。
+- 保证同一张卡同一时刻只跑一个用例，避免互相干扰性能。
+
+示例（按需改造，不要覆盖仓内脚本逻辑）：
+
+```bash
+for c in $CASES; do
+  card=$(next_idle_card)   # 由空闲卡列表轮转分配
+  ASCEND_RT_VISIBLE_DEVICES=$card TRITON_CACHE_DIR=.../$c \
+    bash <runner.sh> <case_args> > <workspace>/logs/$RUN_ID/$c.log 2>&1 &
+done
+wait
+```
+
+**Success criteria**：每个用例都有独立 cache/profiling 与日志；只使用空闲卡；并行度不超过
+空闲卡数。
+
+## 5. 汇总本次性能 CSV
+
+所有用例完成后：
+
+1. 若执行脚本自带性能统计（如 `perf_statistics*.py`，从脚本中解析），运行它汇总本次结果。
+2. 否则直接收集各用例输出目录下的 `kernel_details.csv` 或等价性能文件，合并。
+3. 生成 `$workspace/perf_<repo>_<run_id>.csv`，列建议：
+
+   `run_id, case, kernel/op, duration_us, device, triton_ascend_version, triton_version, torch_npu_version, cann_version, wheel`
+
+4. **不含** `baseline`、`diff`、`compare_result` 等基线对比列。
+
+**Success criteria**：CSV 非空，行数可追溯到本次用例；无基线列；日志与 profiling 目录保留。
 
 ## 注意事项
 
-- 常见“失败”并非功能问题：多数是内置性能劣化门禁；超时用例会留下模板 XML，需单独识别。
-- CSV 可能带 UTF-8 BOM（表头 `\ufeff`），读取时需 `lstrip('\ufeff')`。
-- 复杂命令经 `ssh → docker exec bash -c` 传递时注意引号嵌套；复杂逻辑可本地写脚本经 `docker exec -i ... python3 -` 执行。
-- 轮询不要用长 `sleep`，改用远端 `pgrep` 循环 + 工具超时分段等待。
-- 多仓串行时，每仓完成后先归档，再启动下一仓，避免结果目录互相覆盖。
-- 若选择编译安装，务必在报告中记录新包版本与 commit，避免与基线版本混淆。
+- 不读取基线文件，不输出劣化/优化结论，不做失败归因报告。
+- 用例失败只保留其日志与已产生的性能数据，不影响其他用例（每个用例独立目录）。
+- CSV 可能带 UTF-8 BOM，读取时 `lstrip('\ufeff')`。
+- 复杂命令经 `ssh → docker exec bash -c` 传递注意引号嵌套；复杂逻辑用 `docker exec -i ... bash -s` 执行。
+- 轮询用远端 `pgrep` 循环分段等待，不用本地长 `sleep`。
+- 性能测试期间不要与其他任务共用卡；若发现卡被占用，换空闲卡或等待。
+- 凭据不落盘、不入 memory。

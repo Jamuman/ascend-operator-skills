@@ -69,6 +69,8 @@ context: fork
 
 完整命令、环境变量与脚本说明见 [构建细则](references/build.md)。
 
+只需要把某一个提交（如上游 `main` 的 HEAD）编译成一个 wheel 时，复用 bisect 自动打包工具的 `ensure_ta_whl`，见 [单 Commit 构建](references/single-commit-build.md)；环境值通过环境变量提供，示例见 [env.example.sh](assets/env.example.sh)。
+
 ## 脚本
 
 - `scripts/build_all.sh`：逐 commit 编译主脚本（可重入、失败继续、增量编译）。

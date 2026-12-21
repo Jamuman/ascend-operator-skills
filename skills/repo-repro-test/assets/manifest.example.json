@@ -1,0 +1,72 @@
+{
+  "name": "customer-kernels-accuracy",
+  "shell": "bash",
+  "container": {
+    "name": "",
+    "create_cmd": "",
+    "startup_wait": 3,
+    "remove_after": false
+  },
+  "env": {
+    "sources": [
+      "/data/setenv.bash",
+      "/data/set_proxy.bash"
+    ],
+    "vars": {
+      "WORKSPACE": "/workspace",
+      "FEATURE_NAME": "customer-kernels-accuracy",
+      "TRITON_ALWAYS_COMPILE": "1"
+    },
+    "python": "python3",
+    "setup": [
+      "python3 -m pip install -e ./Customer_Kernels",
+      "rm -rf ~/.triton/cache"
+    ],
+    "setup_continue_on_error": false,
+    "capture_commands": [
+      "npu-smi info",
+      "python3 -m pip list"
+    ],
+    "store_raw": false
+  },
+  "repos": [
+    {
+      "name": "Customer_Kernels",
+      "url": "https://gitcode.com/<org>/<repo>.git",
+      "dir": "Customer_Kernels",
+      "branch": "main",
+      "commit": "",
+      "depth": 2,
+      "update": "auto",
+      "token_env": "GIT_TOKEN",
+      "token_user": "oauth2",
+      "ssl_verify": false
+    }
+  ],
+  "cases": {
+    "file": "test_list.txt",
+    "repo": "Customer_Kernels",
+    "cwd": "",
+    "runner": "pytest",
+    "command": "python3 -m pytest -v -s {case} --junitxml={junit}",
+    "include": "",
+    "exclude": "test_common.py",
+    "timeout": 1200,
+    "reruns": 2,
+    "rerun_delay": 60,
+    "rerun_filter": "Failed to start the device|out of memory",
+    "devices": [0, 1, 2, 3],
+    "device_env_var": "ASCEND_RT_VISIBLE_DEVICES",
+    "parallel": 3,
+    "env": {
+      "TRITON_CACHE_DIR": "{cases_dir}/cache/{idx}"
+    }
+  },
+  "failure_patterns": [
+    ["Failed to start the device", "device_unavailable"],
+    ["out of memory", "out_of_memory"],
+    ["Mismatched elements", "accuracy_mismatch"],
+    ["MLIRCompilationError", "compile_error"],
+    ["AssertionError", "assertion_error"]
+  ]
+}

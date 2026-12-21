@@ -1,0 +1,5 @@
+# One case per line. Comments and blank lines are ignored.
+# pytest accepts file paths, node ids and parameter ids.
+test_rope.py
+test_swiglu.py::test_correctness
+test_attention.py::test_perf[bs1_seq8192]

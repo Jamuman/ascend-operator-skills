@@ -1,0 +1,7 @@
+# tag	prs	commit	whl_path
+# 一行一个 wheel，顺序即 PR 合并顺序；第一行为基线。
+# 以 # 开头的行和表头行会被脚本跳过。
+git0fc745aa	pr3016,pr3670	0fc745aa5e42f142b3425b848eca658f747f0583	/path/to/triton_ascend-3.6.0+git0fc745aa-cp312-cp312-linux_x86_64.whl
+git51d54818	pr3680	51d548180a085e97c2803c11ab55b0a23fc7cbcf	/path/to/triton_ascend-3.6.0+git51d54818-cp312-cp312-linux_x86_64.whl
+git1eb2c52e	pr3750	1eb2c52e7d6316d3fc901f273b4f32c14fe4f031	/path/to/triton_ascend-3.6.0+git1eb2c52e-cp312-cp312-linux_x86_64.whl
+git121d1ad6	pr3713	121d1ad62338aabc715e62efc6d56d20b4ad8dbc	/path/to/triton_ascend-3.6.0+git121d1ad6-cp312-cp312-linux_x86_64.whl
