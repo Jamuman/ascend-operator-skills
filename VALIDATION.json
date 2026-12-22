@@ -127,6 +127,26 @@
         "scripts/validate.py full run and tests/ (no local Python on this machine)"
       ],
       "manifest": "MANIFEST.sha256 regenerated to include docs/workflow (8 new files)"
+    },
+    {
+      "version": "0.3.1",
+      "date": "2026-12-22",
+      "scope": "add the desensitized design doc under docs/design and link it from docs/workflow/README.md",
+      "added": [
+        "docs/design/ascend-optimization-loop-design.md: desensitized design doc v1.4 (local personal paths and internal project names removed)"
+      ],
+      "changed": [
+        "docs/workflow/README.md: reference design doc v1.4 via relative link"
+      ],
+      "checks_performed": [
+        "manual scan: no personal paths, internal project names, emails or Windows user paths remain in the design doc",
+        "manual scan: LF line endings, final newline, no trailing whitespace on the design doc",
+        "manual link check: docs/workflow/README.md link to the design doc resolves inside the repository"
+      ],
+      "not_executed": [
+        "scripts/validate.py full run and tests/ (no local Python on this machine)"
+      ],
+      "manifest": "MANIFEST.sha256 regenerated to include docs/design (1 new file) and updated docs/workflow/README.md"
     }
   ]
 }
