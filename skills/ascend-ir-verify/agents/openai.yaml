@@ -1,0 +1,3 @@
+interface:
+  display_name: "改 IR 验证管线"
+  short_description: "Run declared dump/edit/compile/simulate/compare pipeline with per-step run ledger"

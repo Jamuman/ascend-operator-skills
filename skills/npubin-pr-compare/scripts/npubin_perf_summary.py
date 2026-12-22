@@ -5,16 +5,29 @@ Inputs:
   --wheels      wheels.csv produced by run_pr_wheels.sh
                 (tag,prs,commit,whl_md5,whl_path)
   --cache-root  directory containing cache_<tag> per wheel
-  --perf-root   directory containing <tag>/**/kernel_details.csv
+  --perf-root   directory containing <tag>/**/<perf_file_name>
   --out         output CSV (the single combined result table)
 
 Columns:
   order,tag,prs,commit,whl_md5,npubin_group,npubin_vs_baseline,
   npubin_changed_vs_prev,duration_us_mean,duration_us_min,duration_us_max,
-  duration_vs_baseline_pct,aiv_vec_ratio,aiv_mte2_ratio,aic_mte2_ratio,samples
+  duration_vs_baseline_pct,<metric columns>,samples
 
 npubin identity = (kernel, normalized .ttir); per-wheel value is the md5 set.
-Performance is the mean over profiler `Duration(us)` rows of the kernel.
+Performance is the mean over the configured duration column of the kernel.
+
+Profiler CSV format adapter: defaults reproduce the current behavior
+(kernel_details.csv / Name / acln* skip / Duration(us) /
+aiv_vec_ratio,aiv_mte2_ratio,aic_mte2_ratio). Every knob has a CLI flag and
+an environment-variable fallback so run_pr_wheels.sh users can pass them via
+the environment:
+
+  --perf-file-name   / PERF_FILE_NAME    default kernel_details.csv
+  --name-column      / PERF_NAME_COL     default Name
+  --name-skip-prefix / PERF_SKIP_PREFIX default acln ("" disables the filter)
+  --duration-column  / PERF_DURATION_COL default Duration(us)
+  --metric-columns   / PERF_METRIC_COLS  default aiv_vec_ratio,aiv_mte2_ratio,
+                                          aic_mte2_ratio (comma-separated)
 """
 
 import argparse
@@ -36,26 +49,27 @@ def read_wheels(path):
     return rows
 
 
-def load_perf(perf_root, tag):
-    pattern = os.path.join(perf_root, tag, "**", "kernel_details.csv")
+def load_perf(perf_root, tag, perf_fmt):
+    pattern = os.path.join(perf_root, tag, "**", perf_fmt["perf_file_name"])
     files = glob.glob(pattern, recursive=True)
     durations = []
-    metrics = {"aiv_vec_ratio": [], "aiv_mte2_ratio": [],
-               "aic_mte2_ratio": [], "aic_mac_ratio": []}
+    metric_names = list(perf_fmt["metric_columns"])
+    metrics = {col: [] for col in metric_names}
     for path in files:
         with open(path, newline="", encoding="utf-8") as f:
             for row in csv.DictReader(f):
-                name = (row.get("Name") or "")
-                if name.startswith("acln"):
+                name = (row.get(perf_fmt["name_column"]) or "")
+                if perf_fmt["name_skip_prefix"] and name.startswith(
+                        perf_fmt["name_skip_prefix"]):
                     continue
-                raw = row.get("Duration(us)")
+                raw = row.get(perf_fmt["duration_column"])
                 if raw is None:
                     continue
                 try:
                     durations.append(float(raw.strip()))
                 except ValueError:
                     continue
-                for col in metrics:
+                for col in metric_names:
                     raw = row.get(col)
                     if raw is None:
                         continue
@@ -69,16 +83,16 @@ def load_perf(perf_root, tag):
     def mean(values):
         return sum(values) / len(values) if values else None
 
-    return {
+    result = {
         "duration_us_mean": mean(durations),
         "duration_us_min": min(durations),
         "duration_us_max": max(durations),
-        "aiv_vec_ratio": mean(metrics["aiv_vec_ratio"]),
-        "aiv_mte2_ratio": mean(metrics["aiv_mte2_ratio"]),
-        "aic_mte2_ratio": mean(metrics["aic_mte2_ratio"]),
         "samples": len(durations),
         "files": len(files),
     }
+    for col in metric_names:
+        result[col] = mean(metrics[col])
+    return result
 
 
 def fmt(value, digits=3):
@@ -95,7 +109,30 @@ def main(argv=None):
     parser.add_argument("--cache-root", required=True)
     parser.add_argument("--perf-root", required=True)
     parser.add_argument("--out", required=True)
+    parser.add_argument("--perf-file-name",
+                        default=os.environ.get("PERF_FILE_NAME",
+                                               "kernel_details.csv"))
+    parser.add_argument("--name-column",
+                        default=os.environ.get("PERF_NAME_COL", "Name"))
+    parser.add_argument("--name-skip-prefix",
+                        default=os.environ.get("PERF_SKIP_PREFIX", "acln"))
+    parser.add_argument("--duration-column",
+                        default=os.environ.get("PERF_DURATION_COL",
+                                               "Duration(us)"))
+    parser.add_argument("--metric-columns",
+                        default=os.environ.get(
+                            "PERF_METRIC_COLS",
+                            "aiv_vec_ratio,aiv_mte2_ratio,aic_mte2_ratio"))
     args = parser.parse_args(argv)
+
+    perf_fmt = {
+        "perf_file_name": args.perf_file_name,
+        "name_column": args.name_column,
+        "name_skip_prefix": (args.name_skip_prefix or "").strip(),
+        "duration_column": args.duration_column,
+        "metric_columns": [c.strip() for c in args.metric_columns.split(",")
+                           if c.strip()],
+    }
 
     wheels = read_wheels(args.wheels)
     labels = [w["tag"] for w in wheels]
@@ -150,7 +187,7 @@ def main(argv=None):
                 changed_prev = sum(
                     1 for a, b in zip(state[prev_tag], state[tag]) if a != b)
 
-        perf = load_perf(args.perf_root, tag)
+        perf = load_perf(args.perf_root, tag, perf_fmt)
         if perf:
             if baseline_perf is None and i == 0:
                 baseline_perf = perf["duration_us_mean"]
@@ -160,27 +197,28 @@ def main(argv=None):
                 delta_text = "%+.2f" % delta
             else:
                 delta_text = ""
-            rows.append([
-                i + 1, tag, w.get("prs", ""), (w.get("commit", "") or "")[:12],
-                w.get("whl_md5", ""), group_of[tag], vs_baseline, changed_prev,
-                fmt(perf["duration_us_mean"]), fmt(perf["duration_us_min"]),
-                fmt(perf["duration_us_max"]), delta_text,
-                fmt(perf["aiv_vec_ratio"]), fmt(perf["aiv_mte2_ratio"]),
-                fmt(perf["aic_mte2_ratio"]), perf["samples"],
-            ])
+            rows.append(
+                [i + 1, tag, w.get("prs", ""), (w.get("commit", "") or "")[:12],
+                 w.get("whl_md5", ""), group_of[tag], vs_baseline, changed_prev,
+                 fmt(perf["duration_us_mean"]), fmt(perf["duration_us_min"]),
+                 fmt(perf["duration_us_max"]), delta_text]
+                + [fmt(perf.get(col)) for col in perf_fmt["metric_columns"]]
+                + [perf["samples"]])
         else:
-            rows.append([
-                i + 1, tag, w.get("prs", ""), (w.get("commit", "") or "")[:12],
-                w.get("whl_md5", ""), group_of[tag], vs_baseline, changed_prev,
-                "", "", "", "", "", "", "", 0,
-            ])
+            rows.append(
+                [i + 1, tag, w.get("prs", ""), (w.get("commit", "") or "")[:12],
+                 w.get("whl_md5", ""), group_of[tag], vs_baseline, changed_prev,
+                 "", "", "", ""]
+                + [""] * len(perf_fmt["metric_columns"])
+                + [0])
         prev_tag = tag
 
-    header = ["order", "tag", "prs", "commit", "whl_md5", "npubin_group",
-              "npubin_vs_baseline", "npubin_changed_vs_prev",
-              "duration_us_mean", "duration_us_min", "duration_us_max",
-              "duration_vs_baseline_pct", "aiv_vec_ratio", "aiv_mte2_ratio",
-              "aic_mte2_ratio", "samples"]
+    header = (["order", "tag", "prs", "commit", "whl_md5", "npubin_group",
+               "npubin_vs_baseline", "npubin_changed_vs_prev",
+               "duration_us_mean", "duration_us_min", "duration_us_max",
+               "duration_vs_baseline_pct"]
+              + list(perf_fmt["metric_columns"])
+              + ["samples"])
     with open(args.out, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(header)

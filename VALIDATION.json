@@ -57,5 +57,76 @@
     ],
     "public_source_review": "Machine-specific profile replaced, local experiment paths removed; no SDK binaries, private ISA, trial keys or third-party implementation copied."
   },
-  "remote_ci_status": "configured, not yet run; platform presets are not live Agent integration tests"
+  "remote_ci_status": "configured, not yet run; platform presets are not live Agent integration tests",
+  "revision_history": [
+    {
+      "version": "0.3.1",
+      "date": "2026-12-22",
+      "scope": "sync generalization fixes for 5 skills from the installed copy back into this source tree",
+      "changed": [
+        "triton-ascend-replay-package: parameterize sync trailer ($sync_trailer, default Stage3-Original) and add trailer census",
+        "operator-perf-run: dry-run mode and suite_profile.json fingerprint reuse",
+        "repo-daily-risk-scan: mode=commit/patch pre-merge review inputs",
+        "npubin-pr-compare: PERF_* profiler CSV format adapter in npubin_perf_summary.py",
+        "ascend-operator-workflow: mandatory evidence protocol for orchestration plus scripts/validate_evidence.py"
+      ],
+      "checks_performed": [
+        "source files verified to be at pre-fix state before overwrite",
+        "unmodified sibling files hash-identical between source and installed copy",
+        "no trailing whitespace in changed .md/.py files",
+        "Python sources reviewed manually for 3.8 grammar; not executed locally (no interpreter on this machine)"
+      ],
+      "not_executed": [
+        "scripts/validate.py and tests/ (no local Python); run them before distribution",
+        "npubin_perf_summary.py and validate_evidence.py runtime smoke"
+      ],
+      "manifest": "MANIFEST.sha256 regenerated to cover all 17 skills (previous manifest covered only the initial 7)"
+    },
+    {
+      "version": "0.3.1",
+      "date": "2026-12-22",
+      "scope": "add 6 gap-filling skills for the optimization loop (design doc gap list)",
+      "added": [
+        "ascend-verdict: perf CSV vs baseline gate with verdict JSON and baseline registry (scripts/verdict.py)",
+        "ascend-cache-collect: archive .mlir/.npubin/.ttir from TRITON_CACHE_DIR with sha256 index (scripts/collect_cache.py)",
+        "ascend-benchmark-registry: declarative target-case list with priority/baseline refs/status (scripts/registry.py)",
+        "skill-lint: hardcoded-residue and frontmatter contract checks with JSON report (scripts/skill_lint.py)",
+        "ascend-ir-verify: declared-step pipeline runner with per-step run ledger (scripts/run_ir_verify.py)",
+        "ascend-case-bank: L2/L3 case collection, query and round backfill (scripts/case_bank.py)"
+      ],
+      "checks_performed": [
+        "all scripts reviewed manually for Python 3.8 grammar; no interpreter on this machine, not executed",
+        "trailing-whitespace and line-ending scan clean on the 24 new files",
+        "frontmatter name matches folder for all 6 new skills"
+      ],
+      "not_executed": [
+        "scripts/validate.py full run and tests/ (no local Python); run before distribution",
+        "runtime smoke of the 6 new scripts (first-priority cases for the contract-test harness)"
+      ],
+      "manifest": "MANIFEST.sha256 regenerated again to cover 23 skills / 129 files"
+    },
+    {
+      "version": "0.3.1",
+      "date": "2026-12-22",
+      "scope": "add workflow docs under docs/workflow for modules M0-M6 (inputs/outputs, stage transitions, collected info, capability and control boundaries)",
+      "added": [
+        "docs/workflow/README.md: workflow overview, round_k contract, exit-code gates, stage transition table, evidence protocol",
+        "docs/workflow/M0-quality-toolchain.md",
+        "docs/workflow/M1-package-and-test.md",
+        "docs/workflow/M2-artifact-and-verdict.md",
+        "docs/workflow/M3-localization.md",
+        "docs/workflow/M4-ir-verification.md",
+        "docs/workflow/M5-development-and-merge.md",
+        "docs/workflow/M6-knowledge-base.md"
+      ],
+      "checks_performed": [
+        "manual scan: no trailing whitespace, LF line endings, final newline on the 8 docs",
+        "manual link check: all relative links in docs resolve inside the repository"
+      ],
+      "not_executed": [
+        "scripts/validate.py full run and tests/ (no local Python on this machine)"
+      ],
+      "manifest": "MANIFEST.sha256 regenerated to include docs/workflow (8 new files)"
+    }
+  ]
 }

@@ -43,6 +43,24 @@
 
 **Artifacts**：`sha` 列表与分支映射，供后续步骤使用。
 
+## 4A. 目标模式入口（mode=commit / patch，合入前检查）
+
+`mode=commit`（审查指定 commit/PR）：
+
+1. `$targets` 为 sha 列表时直接使用；为 PR 号时逐个 `GET /repos/{owner}/{repo}/pulls/<n>/commits` 解析为 sha。
+2. 复用第 5 步逐 commit 拉详情导出 patch；过滤规则相同。
+3. 分支归属：按用户给出的 `$branches`（待合入目标分支）标注；API 无法确认时标“未确认”，不臆测。
+4. 第 7 步回查照旧：确认问题在**目标分支当前代码**上仍会被该改动引入。
+
+`mode=patch`（审查本地 patch 文件）：
+
+1. `$targets` 为统一 diff 格式的 patch 文件路径；记录每个 patch 的目标文件与行号。
+2. 跳过第 3、4、5 步的 API 采集；第 6 步直接审阅本地 patch 内容，关注点清单相同。
+3. 第 7 步回查：取 patch 目标文件的当前状态（本地工作区，或经 contents API 读目标分支），确认问题确实由该 patch 引入、而非既有代码已存在。
+4. 报告开头注明审查对象是“未合入的本地改动”，分支口径写 `$branches` 或“待合入”。
+
+两种 mode 的审阅、回查、分级、报告与人工确认点与 window 模式完全一致；区别仅在数据入口（4/5 步）与报告口径。**不得**因为目标是合入前检查就放宽或收紧分级标准。
+
 ## 5. 逐提交拉详情并导出 patch
 
 - 对每个 sha：`GET /repos/{owner}/{repo}/commits/<sha>` 获取文件级 patch（list API 的 `files`/`stats` 为空）。

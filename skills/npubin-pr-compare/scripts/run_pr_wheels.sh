@@ -23,6 +23,13 @@
 #   SKIP_RUN=1   do not install/run; reuse $CACHE_ROOT/cache_<tag>
 #   FORCE_RUN=1  re-run wheels even when SKIP_RUN=1
 #   PYTHON       python used to create venvs (default: python3)
+#   PERF_*       profiler CSV format adapter, passed through to
+#                npubin_perf_summary.py (defaults keep the current format):
+#                  PERF_FILE_NAME     (kernel_details.csv)
+#                  PERF_NAME_COL      (Name)
+#                  PERF_SKIP_PREFIX   (acln; empty disables the filter)
+#                  PERF_DURATION_COL  (Duration(us))
+#                  PERF_METRIC_COLS   (aiv_vec_ratio,aiv_mte2_ratio,aic_mte2_ratio)
 #
 # Outputs under $WORK_ROOT:
 #   results/cache_<tag>/          TRITON_CACHE_DIR per executed wheel

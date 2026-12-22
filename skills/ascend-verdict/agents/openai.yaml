@@ -1,0 +1,3 @@
+interface:
+  display_name: "算子性能达标判定器"
+  short_description: "Judge this run's perf CSV vs baseline with thresholds, emit verdict JSON gate"

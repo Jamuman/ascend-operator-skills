@@ -16,7 +16,7 @@ allowed-tools:
   - Grep
   - Glob
 when_to_use: Use when the user wants to build a triton-ascend replay branch from main-dev and package it. Trigger phrases include "基于 main cherry-pick main-dev 新提交并出包", "main-dev replay 出包", "triton-ascend 增量 replay + bisect 出包", "cherry-pick main-dev new commits and build". Do not use for generic git cherry-picks or non-Ascend builds.
-argument-hint: "<repo> <server> <bisect_dir> <out> [branch] [base] [source]"
+argument-hint: "<repo> <server> <bisect_dir> <out> [branch] [base] [source] [sync_trailer]"
 arguments:
   - repo
   - server
@@ -25,7 +25,7 @@ arguments:
   - branch
   - base
   - source
-context: fork
+  - sync_trailer
 ---
 
 # Triton-Ascend Replay & Package
@@ -51,6 +51,7 @@ editing it and restore it after the build.
 | `$branch` | no | New branch name; default `replay/main-dev-<YYYYMMDD>-<source-sha8>-<base-sha8>` |
 | `$base` | no | Base branch; default `main` |
 | `$source` | no | Source branch; default `main-dev` |
+| `$sync_trailer` | no | Commit trailer on `$base` that records the replayed source SHA; default `Stage3-Original`. Override when the target repo marks syncs with a different trailer; if unknown, run the trailer census in the workflow first |
 
 SSH authentication must already work (key or an askpass file with
 `SSH_ASKPASS_REQUIRE=force`). Never hardcode or store passwords.
@@ -72,7 +73,7 @@ Success artifacts:
 ## High-level flow
 
 1. Connect and fetch latest refs.
-2. Find the last synced `main-dev` commit (`L`) via `Stage3-Original` trailers.
+2. Find the last synced `main-dev` commit (`L`) via `$sync_trailer` trailers (default `Stage3-Original`).
 3. Compute the commit set and exclude reverted commits.
 4. Create an isolated worktree and branch from `main`.
 5. Cherry-pick in order (stop on conflict; skip empty picks).

@@ -35,7 +35,10 @@ profiler 性能合并成一个 CSV。
 | `$repo_dir` | 测试仓根目录（pytest 在此目录执行） |
 
 环境变量：`WORK_ROOT`、`VENV_ROOT`、`CACHE_ROOT`、`PERF_ROOT`、
-`BISECT=1/0`、`SKIP_RUN=1`、`ASCEND_RT_VISIBLE_DEVICES`，详见
+`BISECT=1/0`、`SKIP_RUN=1`、`ASCEND_RT_VISIBLE_DEVICES`，以及 profiler CSV
+格式适配变量 `PERF_FILE_NAME` / `PERF_NAME_COL` / `PERF_SKIP_PREFIX` /
+`PERF_DURATION_COL` / `PERF_METRIC_COLS`（默认对应 `kernel_details.csv` 的
+`Name` / `acln*` 过滤 / `Duration(us)` / 三个 ratio 列），详见
 `references/workflow.md`。
 
 ## 快速执行
@@ -88,8 +91,8 @@ scripts/npubin_perf_summary.py  # npubin 状态 + 性能 → 单文件综合表
   npubin md5 的**集合**，集合相等才算 SAME。
 - 编译选项签名不参与配对，避免选项默认值变化被误报为 PARTIAL。
 - 二分假设区间内状态不回退；若可能 `A→B→A`，用 `BISECT=0` 全跑复核。
-- 性能取 profiler `kernel_details.csv` 的 `Duration(us)` 均值（过滤 `acln*`，
-  10 个 active step）。
+- 性能取 profiler `kernel_details.csv` 的 `Duration(us)` 均值（过滤 `acln*`，10 个 active step）。
+  profiler 输出格式变化时，用 `PERF_*` 适配变量重映射文件名/列名/过滤前缀/指标列，无需改脚本。
 - 二分模式下未运行的 wheel 在综合表中标为 `NO_CACHE`、性能列为空；需要
   完整性能时用 `BISECT=0`。
 

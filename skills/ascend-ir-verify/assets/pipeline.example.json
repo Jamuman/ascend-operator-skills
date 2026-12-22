@@ -1,0 +1,34 @@
+{
+  "workdir": "<round_dir>",
+  "steps": [
+    {
+      "name": "backup-original",
+      "cmd": "cp <round_dir>/cache/<rel_kernel_path> original.mlir",
+      "artifacts": ["original.mlir"]
+    },
+    {
+      "name": "apply-ir-edit",
+      "cmd": "echo edited.mlir prepared manually or by patch command",
+      "artifacts": ["edited.mlir"]
+    },
+    {
+      "name": "compile",
+      "cmd": "<compile command from ascend-environment dump/override pipeline, feeding edited.mlir>",
+      "expect_rc": 0,
+      "artifacts": ["out.npubin"]
+    },
+    {
+      "name": "simulate",
+      "cmd": "<simulator entry prepared per ascend-simulate, binding events to IR>",
+      "expect_rc": 0,
+      "timeout_s": 1800,
+      "artifacts": ["timeline.txt"]
+    },
+    {
+      "name": "compare",
+      "cmd": "<timeline compare command, original vs edited>",
+      "expect_rc": 0,
+      "artifacts": ["compare.json"]
+    }
+  ]
+}

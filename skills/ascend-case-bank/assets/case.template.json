@@ -1,0 +1,30 @@
+{
+  "case_id": "<unique-id>",
+  "symptom": "性能症状，如 Cube 空闲率>60%、流水断流",
+  "context": {
+    "operator": "",
+    "shape": "",
+    "dtype": "",
+    "version": ""
+  },
+  "root_cause": "根因与证据位置（流水事件/IR 段）",
+  "attempts": [
+    {
+      "approach": "",
+      "outcome": "failed|effective",
+      "why": ""
+    }
+  ],
+  "solution": {
+    "ir_change": "",
+    "commit": ""
+  },
+  "validation": {
+    "gain": "",
+    "accuracy": ""
+  },
+  "applicability": "适用条件与边界",
+  "source": "expert",
+  "confidence": "low",
+  "timestamp": "1970-01-01T00:00:00Z"
+}

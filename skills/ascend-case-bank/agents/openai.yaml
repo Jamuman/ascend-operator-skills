@@ -1,0 +1,3 @@
+interface:
+  display_name: "优化经验案例库"
+  short_description: "Collect, store, query and auto-backfill optimization experience cases (L2/L3 knowledge)"

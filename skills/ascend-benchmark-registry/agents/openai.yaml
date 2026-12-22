@@ -1,0 +1,3 @@
+interface:
+  display_name: "用例标杆注册表"
+  short_description: "Manage the optimization target case list with priority, baseline refs and status"

@@ -81,6 +81,36 @@ docker exec <container> bash -lc 'cd <suite_dir> && bash <workspace>/scripts/dis
 4. 用例划分保持灵活：用户可给出仓内清单的子集、自定义 txt 或 `-k` 表达式，不要求与仓源一致。
    若用户指定的清单无法直接映射到脚本入口，先确认执行方式再跑。
 
+### 3.1 suite profile（确认结果复用）
+
+用户确认后写入 `$workspace/suite_profile.json`：
+
+```json
+{
+  "suite_dir": "<suite_dir>",
+  "runner_script": "<suite_dir 内相对路径>",
+  "runner_md5": "md5sum 执行脚本",
+  "testcases": {"kind": "file | inline | -k", "value": "<路径或内容>", "md5": "md5sum 清单文件，inline/-k 时为内容 md5"},
+  "confirmed_at": "确认时间 ISO8601"
+}
+```
+
+后续运行进入第 3 步时：
+
+1. profile 存在 → 重算 runner/清单 md5 → 与 profile 一致：直接复用（日志打印 `SUITE_PROFILE_HIT`），不再询问；
+2. 不一致或 profile 缺失 → 报告变化字段（哪个脚本/清单变了），重新走候选确认流程，确认后**更新** profile；
+3. 用户本次显式给出新的 `$testcases` 覆盖值 → 以覆盖值为准，不静默用 profile 里的旧清单。
+
+### 3.2 dry-run 模式（`dry_run=1`）
+
+1. 执行第 1 步全部只读检查；第 2 步只做“已装版本 vs 给定 wheel 的核对”，**不安装、不改 setenv**；
+2. 完成第 3 步发现（含 suite profile 复用/确认流程）；
+3. `npu-smi info` 读取空闲卡，做卡分配预演；
+4. 输出 `<workspace>/plan_<run_id>.md`：执行脚本、用例清单、卡分配、将要执行的命令序列、预期 CSV 与日志路径、发现的异常（wheel 版本不匹配、候选歧义等）；
+5. 到此为止：**不执行第 4、5 步**，不产生性能 CSV。
+
+**Success criteria**：计划文件落盘；全程零写操作（除 `$workspace` 内的计划与 profile 文件）。
+
 **Success criteria**：已确认唯一执行脚本与用例清单；清单中的文件/用例可被脚本识别。
 
 ## 4. 隔离 cache/profiling 并多卡并行执行

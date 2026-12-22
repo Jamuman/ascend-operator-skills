@@ -21,16 +21,30 @@ tips are newer than or equal to the local refs.
 
 ## 2. Find the last synced main-dev commit (L)
 
-`main` is a Stage3 replay branch; every replayed commit carries a
-`Stage3-Original: <main-dev-sha>` trailer. The newest replayed source commit is
-the boundary `L`.
+`main` is a replay branch; every replayed commit carries a
+`$sync_trailer: <main-dev-sha>` trailer (default `Stage3-Original`). The newest
+replayed source commit is the boundary `L`.
 
 ```bash
+trailer="${sync_trailer:-Stage3-Original}"
 git log origin/main --format=%B \
-  | grep -o 'Stage3-Original: [0-9a-f]*' \
+  | grep -o "$trailer: [0-9a-f]*" \
   | awk '{print $2}' | sort -u > /tmp/replayed.txt
 # For each SHA, take its commit date; L = max date.
 ```
+
+If the trailer convention is unknown, census candidate trailers on the base
+branch first and pick the one whose values resolve to source-branch SHAs:
+
+```bash
+git log origin/main --format=%B \
+  | grep -oE '^[A-Za-z0-9_-]+: [0-9a-f]{7,40}' \
+  | cut -d: -f1 | sort | uniq -c | sort -rn
+```
+
+Do not assume `Stage3-Original` for a repo that uses another marker: a wrong
+trailer yields an empty `replayed.txt` and a wrong `L`. If the census is
+ambiguous, ask the user for the team's sync trailer before proceeding.
 
 Do **not** use `git rev-list main..main-dev` or `git cherry` to define "new":
 the two histories diverge at a months-old merge-base and that range contains

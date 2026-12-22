@@ -64,6 +64,15 @@ bash scripts/run_pr_wheels.sh wheels.tsv '<pytest node id>' /path/to/test-repo
 | `FORCE_RUN` | `1`=即使 `SKIP_RUN=1` 也重跑 | `0` |
 | `ASCEND_RT_VISIBLE_DEVICES` | 使用的 NPU | `0` |
 | `PYTHON` | 建 venv 的解释器 | `python3` |
+| `PERF_FILE_NAME` | profiler 明细文件名 | `kernel_details.csv` |
+| `PERF_NAME_COL` | 行标识列 | `Name` |
+| `PERF_SKIP_PREFIX` | 跳过的行名前缀（空=不过滤） | `acln` |
+| `PERF_DURATION_COL` | 耗时列 | `Duration(us)` |
+| `PERF_METRIC_COLS` | 透传到综合表的指标列（逗号分隔） | `aiv_vec_ratio,aiv_mte2_ratio,aic_mte2_ratio` |
+
+`PERF_*` 组是 profiler CSV 格式适配层（在 `npubin_perf_summary.py` 生效，
+`run_pr_wheels.sh` 会透传环境变量）：profiler 输出改名/换列时重映射即可，
+无需改脚本；综合表的指标列随之动态生成。
 
 全量采集性能（需要每个 wheel 都跑）：
 
@@ -110,7 +119,7 @@ duration_vs_baseline_pct,aiv_vec_ratio,aiv_mte2_ratio,aic_mte2_ratio,samples
 - `npubin_changed_vs_prev`：相对前一个 wheel 变化的身份数。
 - 二分模式下未运行的 wheel：`npubin_vs_baseline=NO_CACHE`、性能列为空。
 - 性能：profiler `kernel_details.csv` 的 `Duration(us)` 均值，过滤 `acln*`
-  行，通常 10 个 active step。
+  行，通常 10 个 active step。格式变化时用 `PERF_*` 适配变量重映射。
 
 ## 5. 单独使用子脚本
 
@@ -157,5 +166,6 @@ python3 scripts/npubin_perf_summary.py --wheels wheels.csv \
 | pytest 失败 | 看 `logs/pytest_<tag>.log`；脚本仍会继续后续 wheel |
 | npubin=0 | 测试未真正编译；确认 `TRITON_CACHE_DIR` 生效、用例命中 kernel |
 | 综合表性能列为空 | `./result_dir` 无新 profiler 目录，或未用 `BISECT=0` |
+| 综合表性能列为空（文件存在） | profiler 输出格式变化：用 `PERF_FILE_NAME`/`PERF_NAME_COL`/`PERF_DURATION_COL` 重映射后再跑 `npubin_perf_summary.py` |
 | 端点 SAME 但怀疑中间变化 | 用 `BISECT=0` 全跑复核 |
 | 全部 `PARTIAL` | 身份未对齐（`.ttir` 缺失/路径归一化异常），看 `npubin_long.csv` |

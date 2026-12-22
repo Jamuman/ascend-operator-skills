@@ -1,0 +1,3 @@
+interface:
+  display_name: "Cache IR/bin 产物归档"
+  short_description: "Archive .mlir/.npubin/.ttir from TRITON_CACHE_DIR into round dir with sha256 index"
