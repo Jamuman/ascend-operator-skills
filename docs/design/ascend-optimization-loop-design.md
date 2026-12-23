@@ -1,11 +1,12 @@
 # Ascend/Triton 算子性能优化双循环与知识库设计方案
 
-> 版本：v1.5 ｜ 日期：2026-12-22 ｜ 状态：设计稿
+> 版本：v1.6 ｜ 日期：2026-12-23 ｜ 状态：设计稿
 > v1.1 修订：新增第 6 章现状核查与差距清单；第 4 章按核查结果更新（新增横切模块 M0、各模块标注❱新增/❱修改项、新增里程碑 MS0）
 > v1.2 修订：6.3 前 5 项泛化残留已在活动 skill 安装目录逐个修掉，见 6.3 修复记录
 > v1.3 修订：6.2 全部缺口新单元已建成并部署（6 个新 skill；源仓与活动目录现 23 个 skill），见 6.2 补齐记录
 > v1.4 修订：文档脱敏（移除本机个人路径与内部项目名）并入仓 `docs/design/`
 > v1.5 修订：6.2 记录 L2/L3 知识库（ascend-case-bank）可用化实现与实测验证状态，见 6.2 知识库实现记录
+> v1.6 修订：按现状刷新——本机已具备 Python 实跑环境（45 项测试全过）、M6 状态更新为"L2/L3 已建成可用"、3.5 检索设计补实现注记、源仓 git 化与分支推送状态入档（见 6.2/6.3 相应更新）
 > 依据：性能优化流程图（用例标杆 → 分支出包 → 测试 → 产物分析 → 问题定位 → 改 IR 验证 → 开发 → 合入，知识库旁路赋能）+ 现有 skill 模组清单（已逐个读取 17 个 skill 的 SKILL.md / references / scripts / templates 核查）
 
 ---
@@ -248,6 +249,8 @@ L3 过程知识层（自动回填、自增长）
 
 **双通道检索**：向量相似（症状语义检索）+ 结构化过滤（算子类型 / shape / dtype / 版本）。
 
+> 实现注记（v1.6）：当前落地的是词法通道——BM25（ASCII 词 + 中文二元组、字段加权）+ 结构化过滤 + 置信度/时效权重（ascend-case-bank `query`）；向量相似作为后续增强层，注入点接口与输出信封保持不变（详见 6.2 知识库实现记录）。
+
 | 注入点（图节点） | 检索策略 | 注入内容 |
 |---|---|---|
 | → 优化点提取/问题定位 | 症状 + context 的 Top-K 相似案例 | 候选根因、历史定位路径 |
@@ -293,7 +296,7 @@ L3 过程知识层（自动回填、自增长）
 | **M3 问题定位模组** | 优化点提取/问题定位 | 瓶颈证据链报告（空闲原因、关键路径、IR 位置）；❱新增：定位报告标准 schema | M2（+知识库 L2，可空转） | 方法论具备（ascend-optimize / debug + npubin / knowledge），无产物契约；L2 知识缺 |
 | **M4 改 IR 验证模组** | 改 ir 验证优化方案 + 红色回流线 | 改 IR 验证报告（仿真收益 + 复测实测）；❱新增：dump→改→重编→仿真→对比 半自动管线 | M3 | 方法论具备（simulate + environment 的 override / 晚 IR 手改校准 + debug），无端到端管线 |
 | **M5 开发与合入闭环模组** | 开发、合入分支、蓝色回环、合入前检查 | 迭代状态机；合入前检查报告；影响面文档；❱修改：repo-daily-risk-scan 增加单 commit/patch 输入模式（现语义是"上游跨日提交扫描"） | M4 | 具备但需适配：risk-scan 语义不匹配本轮 patch 检查；ssbuffer-impact-workflow 可直接用（Gate-1/2 门禁范例） |
-| **M6 知识库模组** | 知识库、skill/记忆、wiki、RAG 及全部灰线 | 三层知识库；L2 采集模板与管道；L3 回填管道；反模式检查 | schema 可先行；L3 依赖 M1–M5 归档 | L1 具备（ascend-knowledge，kg_query.py 带 dry-run 且有单测）；L2/L3 全缺；scenario.md 扩展机制是现成的方法论知识通道 |
+| **M6 知识库模组** | 知识库、skill/记忆、wiki、RAG 及全部灰线 | 三层知识库；L2 采集模板与管道；L3 回填管道；反模式检查 | schema 可先行；L3 依赖 M1–M5 归档 | L1 具备（ascend-knowledge，kg_query.py 带 dry-run 且有单测）；L2/L3 已建成可用（ascend-case-bank，2026-12-22 可用化完成，14 项契约测试通过，见 6.2 知识库实现记录）；scenario.md 扩展机制是现成的方法论知识通道 |
 
 ### 4.2 实现顺序与重要程度排序
 
@@ -404,6 +407,8 @@ M6b(L3回填) <── M1..M5 的归档产物
 
 验证口径：24 个新文件行尾空白/CRLF 检查清零、frontmatter 与目录名一致、语法经人工静态复核；**全部未实跑**（本机无 Python），与既有 5 个修复脚本一起列为 M0 契约测试首批用例，VALIDATION.json 已如实记录（版本维持 0.3.1，revision_history 含本批）。
 
+> v1.6 更正：上段为 v1.3 当时口径。本机随后已具备 Python（WSL Debian，Python 3.13.5）：`scripts/validate.py` 全量校验 PASS（23 skills、107 相对链接、23 个 Python 源 3.8 语法、141 条 MANIFEST），`python3 -m unittest discover -s tests` 45 项全过（含 ascend-case-bank 14 项契约测试；test_install 的陈旧 skill 数断言已修复为动态断言）；VALIDATION.json 版本 0.3.2 已如实记录实跑结果。
+
 **知识库实现记录（2026-12-22，v1.5）**：ascend-case-bank 按第 3 章与 M6 契约完成可用化（结构/接口/使用方式见 `skills/ascend-case-bank/references/interface.md`，示例数据见同目录 `assets/examples/sample_cases.jsonl`）：
 
 - 结构：`bank.json` + `cases/*.json` + 派生 `index.json`（含 stats）+ 派生 `anti_patterns.json`（failed attempts 独立索引）；可选治理字段 `provenance` / `unknowns`。
@@ -411,6 +416,7 @@ M6b(L3回填) <── M1..M5 的归档产物
 - 检索：参考常见轻量 RAG 做法，BM25 + 结构化过滤（operator/version/dtype/shape/source/confidence）+ 置信度权重 + 时效降权；四类注入点 intent 对应 3.5 的四个知识注入点。
 - 回填：verdict.json 门禁；PASS→high / 否则 medium；accuracy 列表映射 pass/fail/untested；provenance 记录所消费产物 sha256；缺失字段不臆造、记 `unknowns`。
 - 验证：`tests/test_case_bank.py` 14 项离线契约测试通过；1000 案例合成库 query/reindex 约 0.1s；`scripts/validate.py` 全量校验 PASS（版本 0.3.2，详见 VALIDATION.json revision_history）。
+- 迭代与交付（2026-12-23，v1.6 补记）：可用化按 10 轮迭代推进（结构基线→检索→注入点→治理→采集→回填→巡检→契约测试→加固与规模→集成收口，明细见 VALIDATION.json 0.3.2 条目 iterations）；全套改动已提交并推送至仓库 `trae-cn` 分支（GitHub `Jamuman/ascend-operator-skills`），活动 skill 目录同步升级至 0.3.2。
 
 ### 6.3 现有 skill 修改清单（泛化残留证据）
 
@@ -444,9 +450,13 @@ M6b(L3回填) <── M1..M5 的归档产物
 
 注意：其余 10 个 skill 的 marker 仍是 0.3.0，直接跑 `install.py` 会因版本差要求 `--upgrade`；带 `--upgrade` 重装会先备份再原样刷新（内容不变，仅版本与 marker 更新）。两条提醒：① 下次到有 Python 的机器先跑 `scripts/validate.py`（语法/链接/清单全量校验）与 `tests/`；② 源仓非 git 仓（纯导出目录），如需版本化建议初始化 git 再提交本次改动。
 
+> v1.6 更正：上段为 v1.2 当时口径，两条提醒均已过时——① 本机已具备 Python（WSL），`scripts/validate.py` 与 `tests/`（45 项）已全量实跑通过；② 源仓已完成 git 化并推送至 GitHub（`Jamuman/ascend-operator-skills`，分支 `codeagent` 与 `trae-cn`，脱敏设计文档随 v1.4 入仓）。活动目录 23 个 skill 已随 0.3.2 升级统一刷新 marker。
+
 ### 6.4 单元正确性验证方案（四层）
 
 现状：已验证 = frontmatter（7 个方法论 skill）、installer 行为测试、kg helper 单测、链接与语法检查（`tests/` 仅 3 个文件），全部为静态/离线层。
+
+> v1.6 更新：契约层（L2）已启动——`tests/test_case_bank.py` 14 项离线契约测试（mock 输入跑 CLI 子进程、断言产物 schema 与退出码）随 0.3.2 全过；其余单元的 dry-run 标准化与 L2 批量铺开仍属 M0 待办。
 
 | 层 | 内容 | 现成基础 |
 |---|---|---|
