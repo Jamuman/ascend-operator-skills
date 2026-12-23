@@ -26,7 +26,7 @@
 
 - 案例 schema：设计文档 3.4（`case_id/symptom/context{operator,shape,dtype,version}/root_cause/attempts[{approach,outcome,why}]/solution{ir_change,commit}/validation{gain,accuracy}/applicability/source/confidence/timestamp`）。
 - 可选治理字段：`provenance`（回填来源轮次、verdict、产物 sha256）、`unknowns`（回填时缺失字段清单）、`demo_note`（示例数据标注）。
-- 入库强校验：必填键齐全、`case_id` 唯一且字符受限、`source∈{expert,wiki,loop_archive}`、`confidence∈{high,medium,low}`、`context.operator` 必填、`attempts[].outcome∈{failed,effective}`、`source=wiki` 时 `confidence` 不得为 `high`、时间戳 ISO8601。
+- 入库强校验：必填键齐全、`case_id` 唯一且字符受限、`source∈{expert,wiki,loop_archive,agent_memory}`、`confidence∈{high,medium,low}`、`context.operator` 必填、`attempts[].outcome∈{failed,effective}`、`source=wiki` 或 `agent_memory` 时 `confidence` 不得为 `high`、时间戳 ISO8601。
 - 派生文件由 `add/merge/import/backfill/reindex/validate --fix` 重建，不应手工编辑。
 
 ## 3. 接口方案
@@ -127,7 +127,7 @@ python3 scripts/case_bank.py query --bank <bank> --text "增大 tile 256" --inte
 
 ## 5. 与设计及上下游的对齐
 
-- L2 三来源：`expert`（模板访谈）、`wiki`（文档抽取，confidence 不超过 medium）、`loop_archive`（回填）。
+- L2 四来源：`expert`（模板访谈）、`wiki`（文档抽取，confidence 不超过 medium）、`loop_archive`（回填）、`agent_memory`（agent 会话记忆提取，由 ascend-experience-extract 产出后 import 摄取，confidence 不超过 medium，merge 来源优先级最低）。
 - L3 回填闭环：`round_k/` 标准产物 → 案例 + 自动置信度 + provenance → 下一轮检索增强。
 - 治理：版本过滤与时效降权、置信度权重、`merge` 去重、独立反模式索引、`validate` 巡检；`parked` 未解决队列由 `ascend-benchmark-registry` 的 `status=parked` 维护，定向补采后经 `add/merge` 入库。
 - 边界：案例只提供候选与参考，不替代本地证据判断；检索为词法 + 结构化过滤，不是向量语义检索；回填只消费标准产物名，不执行设备任务。

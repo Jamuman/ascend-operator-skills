@@ -1,6 +1,8 @@
 # 采集指南（员工经验与 wiki 抽取）
 
-接口与结构说明见 [interface.md](interface.md)。
+接口与结构说明见 [interface.md](interface.md)。agent 会话记忆（session_memory
+JSONL）的提取走 [ascend-experience-extract](../../ascend-experience-extract/SKILL.md)
+（脱敏后产出 cases.jsonl，再经本库 `import` 摄取，source=agent_memory）。
 
 ## 员工经验采集（source=expert）
 

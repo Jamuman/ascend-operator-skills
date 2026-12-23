@@ -1,6 +1,6 @@
 {
-  "version": "0.3.2",
-  "date": "2026-12-22",
+  "version": "0.3.3",
+  "date": "2026-12-23",
   "status": "LOCAL_OFFLINE_RELEASE_CHECKS_PASSED",
   "scope": "public repository packaging, isolated installer behavior and offline helper checks",
   "runtime_requirement": "Python 3.8+ standard library; no pip dependencies",
@@ -191,6 +191,27 @@
         "remote GitHub Actions CI and git push"
       ],
       "manifest": "MANIFEST.sha256 regenerated via scripts/validate.py --write-manifest (141 entries, self-check PASS)"
+    },
+    {
+      "version": "0.3.3",
+      "date": "2026-12-23",
+      "scope": "add the agent-memory uplink skill ascend-experience-extract and extend ascend-case-bank with the agent_memory source (4th L2 collection channel)",
+      "added": [
+        "skills/ascend-experience-extract: portable experience extraction from Trae session memories (scan/extract/package/validate-package CLI, keyword relevance filter, failed/effective classification, schema transform source=agent_memory confidence<=medium, privacy redaction gate, portable package with cases.jsonl + wiki_md articles + sha256 manifest)"
+      ],
+      "changed": [
+        "skills/ascend-case-bank/scripts/case_bank.py: SOURCES gains agent_memory; confidence<=medium rule now covers wiki AND agent_memory; SOURCE_RANK adds agent_memory=0 (lowest merge priority)",
+        "skills/ascend-case-bank/SKILL.md + references: document the 4th source and point agent-memory extraction to the new skill"
+      ],
+      "checks_performed": [
+        "real-memory pipeline test on WSL Python 3.13: 28 session entries -> 20 cases, import into a scratch bank via case_bank.py, query --source agent_memory retrieval, package validation, no personal residue in candidates or package",
+        "case_bank unit tests and installer tests re-run after manifest regeneration",
+        "syntax compile of experience_extract.py via py_compile"
+      ],
+      "not_executed": [
+        "online KG submission (no public write API; packages are prepared for manual/PR channel)"
+      ],
+      "manifest": "MANIFEST.sha256 regenerated to cover 24 skills"
     }
   ]
 }

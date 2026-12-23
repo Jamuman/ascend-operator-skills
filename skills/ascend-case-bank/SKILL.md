@@ -1,6 +1,6 @@
 ---
 name: ascend-case-bank
-description: 优化经验案例库（L2/L3 知识库管道）：案例 schema 校验入库（员工经验/wiki 抽取/循环回填三来源）、BM25+结构化过滤的相似案例检索（按注入点意图检索）、JSONL 批量导入导出、同症状同根因合并治理、轮次归档自动回填（置信度分级+产物 sha256 溯源）；纯文件库+标准库实现，补位优化循环的知识旁路。
+description: 优化经验案例库（L2/L3 知识库管道）：案例 schema 校验入库（员工经验/wiki 抽取/循环回填/agent 记忆提取四来源）、BM25+结构化过滤的相似案例检索（按注入点意图检索）、JSONL 批量导入导出、同症状同根因合并治理、轮次归档自动回填（置信度分级+产物 sha256 溯源）；纯文件库+标准库实现，补位优化循环的知识旁路。
 when_to_use: 当需要把员工历史经验/wiki 优化方案结构化成案例入库、在问题定位/改 IR 验证/开发/合入前检查时检索相似案例或反模式、批量导入导出案例、治理去重或库巡检、或在优化循环结束后把轮次归档自动回填成知识时使用。触发词包括"案例入库"、"经验采集"、"相似案例检索"、"反模式检查"、"案例库导入导出"、"轮次回填"、"知识库回填"。
 argument-hint: "<subcommand> --bank <dir> [--file case.json | --text 'symptom' | --round-dir round_k]"
 arguments:
@@ -26,6 +26,7 @@ allowed-tools:
 - `expert`：员工历史经验（结构化访谈/复盘，模板驱动，失败方案最值钱）
 - `wiki`：优化方案文档抽取（解析→按案例切分→LLM 抽取→人工抽检；confidence 不超过 medium）
 - `loop_archive`：循环轮次归档自动回填（verdict/proposal/localization/manifest）
+- `agent_memory`：agent 会话记忆提取（由 ascend-experience-extract 生成 JSONL 后 `import` 摄取；confidence 不超过 medium）
 
 结构、接口方案与参考实现说明见 [interface.md](references/interface.md)；采集流程见 [collection-guide.md](references/collection-guide.md)。
 

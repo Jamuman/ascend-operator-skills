@@ -1,0 +1,3 @@
+interface:
+  display_name: "Agent 记忆经验提取"
+  short_description: "Extract, redact and package agent-memory optimization experience into portable case packages (uplink to the case bank and online knowledge bases)"

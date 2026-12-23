@@ -41,7 +41,7 @@ import sys
 from datetime import datetime, timezone
 
 SCHEMA_VERSION = 1
-SOURCES = ("expert", "wiki", "loop_archive")
+SOURCES = ("expert", "wiki", "loop_archive", "agent_memory")
 CONFIDENCES = ("high", "medium", "low")
 OUTCOMES = ("failed", "effective")
 INTENTS = ("localize", "verify", "develop", "premerge")
@@ -49,7 +49,7 @@ REQUIRED_KEYS = ("case_id", "symptom", "context", "attempts", "source",
                  "confidence")
 CONFIDENCE_WEIGHT = {"high": 1.0, "medium": 0.85, "low": 0.65}
 CONFIDENCE_RANK = {"high": 3, "medium": 2, "low": 1}
-SOURCE_RANK = {"loop_archive": 2, "expert": 3, "wiki": 1}
+SOURCE_RANK = {"loop_archive": 2, "expert": 3, "wiki": 1, "agent_memory": 0}
 BM25_K1 = 1.5
 BM25_B = 0.75
 DEFAULT_STALE_DAYS = 180
@@ -175,8 +175,9 @@ def validate_case(case):
         return "source must be one of %s" % (SOURCES,)
     if confidence not in CONFIDENCES:
         return "confidence must be one of %s" % (CONFIDENCES,)
-    if source == "wiki" and confidence == "high":
-        return "wiki cases require human sampling: confidence <= medium"
+    if source in ("wiki", "agent_memory") and confidence == "high":
+        return "wiki/agent_memory cases require human sampling: " \
+               "confidence <= medium"
     context = case["context"]
     if not isinstance(context, dict):
         return "context must be an object"
