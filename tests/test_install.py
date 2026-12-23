@@ -49,7 +49,7 @@ class InstallerChecks(unittest.TestCase):
 
     def test_dry_run_does_not_create_destination(self):
         result = self.success('--dry-run')
-        self.assertEqual(len(result['skills']), 7)
+        self.assertEqual(len(result['skills']), len(self.names))
         self.assertFalse(self.target.exists())
         p = self.call('--check')
         self.assertEqual(p.returncode, 2)

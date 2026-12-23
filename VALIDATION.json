@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0",
-  "date": "2026-11-17",
+  "version": "0.3.2",
+  "date": "2026-12-22",
   "status": "LOCAL_OFFLINE_RELEASE_CHECKS_PASSED",
   "scope": "public repository packaging, isolated installer behavior and offline helper checks",
   "runtime_requirement": "Python 3.8+ standard library; no pip dependencies",
@@ -147,6 +147,50 @@
         "scripts/validate.py full run and tests/ (no local Python on this machine)"
       ],
       "manifest": "MANIFEST.sha256 regenerated to include docs/design (1 new file) and updated docs/workflow/README.md"
+    },
+    {
+      "version": "0.3.2",
+      "date": "2026-12-22",
+      "scope": "make the L2/L3 knowledge base (ascend-case-bank) usable per design doc chapter 3 and M6 contract: structure, CLI/JSON interface, retrieval, governance, ingestion, L3 backfill, validation and docs; 10 optimization rounds",
+      "added": [
+        "skills/ascend-case-bank/references/interface.md: KB structure, CLI/JSON envelope contract, reference KB comparison (ascend-knowledge evidence envelope + lightweight RAG/KB practices), usage and design alignment",
+        "skills/ascend-case-bank/assets/examples/sample_cases.jsonl: 4 demo cases for quickstart smoke (each labeled demo_note; illustrative only)",
+        "tests/test_case_bank.py: 14 offline contract tests (CLI via subprocess, no device/network)"
+      ],
+      "changed": [
+        "skills/ascend-case-bank/scripts/case_bank.py: bank.json metadata, index.json stats, anti_patterns.json, init/template/add/merge/import/export/list/show/query/backfill/validate/reindex, BM25 + CJK bigram tokenizer + structured filters, intents localize/verify/develop/premerge, confidence/recency weighting, provenance sha256 + unknowns, dry-run/JSON envelopes",
+        "skills/ascend-case-bank/SKILL.md and references/collection-guide.md: refreshed workflow, commands, constraints and checklist",
+        "docs/workflow/M6-knowledge-base.md: aligned with implemented commands, outputs, gates and boundaries",
+        "docs/design/ascend-optimization-loop-design.md: v1.5 header and 6.2 knowledge-base implementation record",
+        "tests/test_install.py: stale 7-skill dry-run count assertion made dynamic (bundle now 23 skills)",
+        "VERSION 0.3.1 -> 0.3.2"
+      ],
+      "iterations": [
+        "1 structure: bank layout (bank.json + cases/ + derived index.json + anti_patterns.json), init idempotence, strict schema validation",
+        "2 retrieval: ASCII+CJK-bigram tokenizer, BM25 field-weighted scoring, operator/version/dtype/shape/source/confidence filters",
+        "3 injection points: localize/verify/develop/premerge intents, separate anti-pattern index, warning hits",
+        "4 governance: confidence weights, recency decay (--stale-days/--now), merge dedupe by case_id or normalized symptom+root_cause",
+        "5 ingestion: JSONL import/export, dry-run prechecks, wiki confidence guard, 4-case demo seed",
+        "6 L3 backfill: verdict.json gate, accuracy/gain mapping, provenance artifact sha256, unknowns, collision-safe filename-safe case_id",
+        "7 inspection/tooling: validate --fix, reindex, list --json stats, JSON error envelopes",
+        "8 contract tests: 14 tests covering ranking/filters/intents/merge/import-export/backfill/validate/path traversal",
+        "9 hardening and scale: show path traversal rejection, premerge version filter, fixed backfilled case_id charset ('@' and no ':' for Windows filenames, found by smoke), 1000-case benchmark",
+        "10 integration: docs sync (interface/SKILL/collection-guide/M6/design v1.5), stale installer test fix, VERSION/MANIFEST update, active directory upgrade"
+      ],
+      "checks_performed": [
+        "python3 scripts/validate.py --write-manifest -> status passed: 23 skills, 107 relative links, 23 python sources (ast feature_version=3.8), 141 manifest entries",
+        "python3 -m unittest discover -s tests -> 45 tests OK (including 14 new case_bank contract tests; test_install stale skill-count assertion fixed)",
+        "quickstart smoke: init -> import 4 demo cases -> localize/premerge/verify queries -> backfill PASS verdict (provenance 4 artifact sha256, unknowns) -> validate 5 cases 0 errors",
+        "benchmark on 1000 synthetic cases: reindex 0.096s; localize query ~0.09-0.10s; premerge ~0.09s; validate ~0.11s",
+        "local environment: Debian 13 WSL, Python 3.13.5; sources remain Python 3.8 stdlib compatible (grammar checked by validate.py)"
+      ],
+      "not_executed": [
+        "NPU/device runs, wheel build or simulator execution",
+        "real employee interviews or wiki document extraction (demo seed only)",
+        "semantic/embedding retrieval (explicitly out of scope; query interface kept stable)",
+        "remote GitHub Actions CI and git push"
+      ],
+      "manifest": "MANIFEST.sha256 regenerated via scripts/validate.py --write-manifest (141 entries, self-check PASS)"
     }
   ]
 }

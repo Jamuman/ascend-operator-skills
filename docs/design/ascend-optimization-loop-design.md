@@ -1,10 +1,11 @@
 # Ascend/Triton 算子性能优化双循环与知识库设计方案
 
-> 版本：v1.4 ｜ 日期：2026-12-22 ｜ 状态：设计稿
+> 版本：v1.5 ｜ 日期：2026-12-22 ｜ 状态：设计稿
 > v1.1 修订：新增第 6 章现状核查与差距清单；第 4 章按核查结果更新（新增横切模块 M0、各模块标注❱新增/❱修改项、新增里程碑 MS0）
 > v1.2 修订：6.3 前 5 项泛化残留已在活动 skill 安装目录逐个修掉，见 6.3 修复记录
 > v1.3 修订：6.2 全部缺口新单元已建成并部署（6 个新 skill；源仓与活动目录现 23 个 skill），见 6.2 补齐记录
 > v1.4 修订：文档脱敏（移除本机个人路径与内部项目名）并入仓 `docs/design/`
+> v1.5 修订：6.2 记录 L2/L3 知识库（ascend-case-bank）可用化实现与实测验证状态，见 6.2 知识库实现记录
 > 依据：性能优化流程图（用例标杆 → 分支出包 → 测试 → 产物分析 → 问题定位 → 改 IR 验证 → 开发 → 合入，知识库旁路赋能）+ 现有 skill 模组清单（已逐个读取 17 个 skill 的 SKILL.md / references / scripts / templates 核查）
 
 ---
@@ -399,9 +400,17 @@ M6b(L3回填) <── M1..M5 的归档产物
 | ascend-benchmark-registry | 用例标杆管理 | `registry.py`：add/list/show/set-*/export，声明式 cases.json（优先级/状态/基线引用） |
 | skill-lint | 硬编码残留扫描 + 契约检查 | `skill_lint.py`：frontmatter/硬编码（IP/邮箱/凭据样/个人路径/过拟合文件名分级）/行尾空白/链接，JSON 报告 |
 | ascend-ir-verify | 改 IR 验证管线 | `run_ir_verify.py`：声明式步骤执行器（dump→改→编译→仿真→对比），逐步 run ledger（cmd/rc/耗时/产物 sha256），失败即停 |
-| ascend-case-bank | L2/L3 知识管道 | `case_bank.py`：template/add/list/show/query/backfill；三来源（expert/wiki/loop_archive）入库校验，朴素关键词+算子/版本过滤检索，轮次归档自动回填（置信度自动分级） |
+| ascend-case-bank | L2/L3 知识管道 | `case_bank.py`：init/template/add/merge/import/export/list/show/query/backfill/validate/reindex；三来源入库校验、BM25（中文二元组+字段权重）+结构化过滤+置信度/时效权重、四类注入点 intent（localize/verify/develop/premerge）、独立反模式索引、merge 去重合并、轮次归档回填（verdict 门禁+置信度分级+产物 sha256 provenance+unknowns） |
 
 验证口径：24 个新文件行尾空白/CRLF 检查清零、frontmatter 与目录名一致、语法经人工静态复核；**全部未实跑**（本机无 Python），与既有 5 个修复脚本一起列为 M0 契约测试首批用例，VALIDATION.json 已如实记录（版本维持 0.3.1，revision_history 含本批）。
+
+**知识库实现记录（2026-12-22，v1.5）**：ascend-case-bank 按第 3 章与 M6 契约完成可用化（结构/接口/使用方式见 `skills/ascend-case-bank/references/interface.md`，示例数据见同目录 `assets/examples/sample_cases.jsonl`）：
+
+- 结构：`bank.json` + `cases/*.json` + 派生 `index.json`（含 stats）+ 派生 `anti_patterns.json`（failed attempts 独立索引）；可选治理字段 `provenance` / `unknowns`。
+- 接口：统一 CLI（init/template/add/merge/import/export/list/show/query/backfill/validate/reindex）；`query --json` 采用与 ascend-knowledge 同构的证据信封（schema_version/status/request/evidence_kind），退出码 0/2，`--dry-run` 预检。
+- 检索：参考常见轻量 RAG 做法，BM25 + 结构化过滤（operator/version/dtype/shape/source/confidence）+ 置信度权重 + 时效降权；四类注入点 intent 对应 3.5 的四个知识注入点。
+- 回填：verdict.json 门禁；PASS→high / 否则 medium；accuracy 列表映射 pass/fail/untested；provenance 记录所消费产物 sha256；缺失字段不臆造、记 `unknowns`。
+- 验证：`tests/test_case_bank.py` 14 项离线契约测试通过；1000 案例合成库 query/reindex 约 0.1s；`scripts/validate.py` 全量校验 PASS（版本 0.3.2，详见 VALIDATION.json revision_history）。
 
 ### 6.3 现有 skill 修改清单（泛化残留证据）
 
